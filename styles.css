@@ -1735,3 +1735,7 @@ body.viewer-mode #seatsOnlySection,
 body.viewer-mode #personOnlySection,
 body.viewer-mode #showGroupsOnBoardBtn,
 body.viewer-mode #clearGroupColorsBtn { display: none !important; }
+
+/* Special effects switch is locked on: it only shakes when someone tries it */
+#effectsTabs.shake { animation: losuj-shake 0.6s ease; }
+#effectsTabs .mode-tab[data-effects="off"] { opacity: 0.45; cursor: not-allowed; }

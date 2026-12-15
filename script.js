@@ -591,8 +591,8 @@ let shuffleSpeed = localStorage.getItem(SPEED_KEY) === "short" ? "short" : "long
 const storedPriority = localStorage.getItem(PRIORITY_KEY);
 let seatPriority = storedPriority === "closest" || storedPriority === "min2" ? storedPriority : "random";
 
-const EFFECTS_KEY = "random-seat-navigo-effects";
-let specialEffects = localStorage.getItem(EFFECTS_KEY) === "on" ? "on" : "off";
+// Special effects are always on and the switch is locked (it just shakes).
+const specialEffects = "on";
 
 const SPEED_PRESETS = {
   long: { tableStagger: 260, seatStagger: 60, spinBase: 620, spinRand: 180, tickStart: 45, tickGrowth: 1.16, pickMs: 900 },
@@ -797,13 +797,10 @@ priorityTabs.querySelectorAll(".mode-tab").forEach((btn) => {
 
 effectsTabs.querySelectorAll(".mode-tab").forEach((btn) => {
   btn.addEventListener("click", () => {
-    specialEffects = btn.dataset.effects;
-    try {
-      localStorage.setItem(EFFECTS_KEY, specialEffects);
-    } catch {
-      // ignore
-    }
-    applyEffects();
+    effectsTabs.classList.remove("shake");
+    void effectsTabs.offsetWidth;
+    effectsTabs.classList.add("shake");
+    setTimeout(() => effectsTabs.classList.remove("shake"), 650);
   });
 });
 
@@ -2671,13 +2668,13 @@ if (halloweenActive()) {
 }
 
 // ---------- Winter animation (the pigeon), once per class ----------
-// From 16 Dec 2026 the first time a class presses "Losuj" the button shakes and
+// From 15 Dec 2026 the first time a class presses "Losuj" the button shakes and
 // says a new animation is coming and the whole class has to wait for it. The
 // next press plays the 53 s video full screen (fade to black, no controls, no
 // keys). When it ends the class is marked winterSeen, which lasts for good: from
 // then on that class gets the blue-white theme and snow instead of the leaves.
 
-const WINTER_FROM = new Date(2026, 11, 16).getTime();
+const WINTER_FROM = new Date(2026, 11, 15).getTime();
 const WINTER_NOTE = "Dzisiaj jest nowa animacja. Poczekajcie na całą klasę i kliknijcie jeszcze raz.";
 const WINTER_MIN_WAIT_MS = 1500; // the message has to be readable before a click may start it
 
