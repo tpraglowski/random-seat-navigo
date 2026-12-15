@@ -1522,12 +1522,38 @@ function flickerToFinal(textEl, pool, finalName, totalMs, onLanded, colorFn) {
   tick();
 }
 
+// ---- Winter seat draw ("Zamieć"): every table is covered by a frost (a turning
+// snowflake instead of flickering names), then the frost cracks, a puff of snow
+// flies off and the name pops out. Used for classes that watched the pigeon.
+const SNOWFLAKE_ICON = `<svg class="flake-ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7" /><g><path d="M9.3 4.2L12 6.8l2.7-2.6M9.3 19.8L12 17.2l2.7 2.6" /></g><path transform="rotate(60 12 12)" d="M9.3 4.2L12 6.8l2.7-2.6M9.3 19.8L12 17.2l2.7 2.6" /><path transform="rotate(-60 12 12)" d="M9.3 4.2L12 6.8l2.7-2.6M9.3 19.8L12 17.2l2.7 2.6" /></g></svg>`;
+
+function snowBurst(el) {
+  const r = el.getBoundingClientRect();
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  for (let i = 0; i < 10; i++) {
+    const p = document.createElement("span");
+    p.className = "snow-burst";
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 26 + Math.random() * 36;
+    const size = 3 + Math.random() * 5;
+    p.style.left = `${cx}px`;
+    p.style.top = `${cy}px`;
+    p.style.width = p.style.height = `${size}px`;
+    p.style.setProperty("--dx", `${Math.cos(ang) * dist}px`);
+    p.style.setProperty("--dy", `${Math.sin(ang) * dist - 12}px`);
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 900);
+  }
+}
+
 function animateShuffle(finalAssignment, onDone, groupColorOf) {
   if (shuffleBtn.disabled) return;
   shuffleBtn.disabled = true;
 
   const deskEls = [...board.querySelectorAll(".desk")];
   const pool = Object.values(finalAssignment);
+  const winter = winterNow();
 
   const preset = SPEED_PRESETS[shuffleSpeed];
   const TABLE_STAGGER = preset.tableStagger; // ms between one table starting and the next
@@ -1570,6 +1596,38 @@ function animateShuffle(finalAssignment, onDone, groupColorOf) {
           else desk.style.removeProperty("--seat-fill");
         }
       : null;
+
+    if (winter) {
+      setTimeout(() => {
+        desk.classList.remove("empty");
+        desk.classList.add("filled", "frosting");
+        label.innerHTML = SNOWFLAKE_ICON;
+        label.classList.remove("drop-in", "drop-in-final");
+        setTimeout(() => {
+          desk.classList.remove("frosting");
+          if (colorFn) colorFn(finalLabel);
+          label.textContent = finalLabel;
+          label.classList.remove("drop-in", "drop-in-final");
+          void label.offsetWidth;
+          label.classList.add("thaw");
+          snowBurst(desk);
+          if (!isFilled) {
+            desk.classList.remove("filled");
+            desk.classList.add("empty");
+          }
+          desk.classList.add("landed");
+          setTimeout(() => {
+            desk.classList.remove("landed");
+            label.classList.remove("thaw");
+          }, 700);
+          if (--pending === 0) {
+            shuffleBtn.disabled = false;
+            onDone();
+          }
+        }, spinFor + 450);
+      }, stagger);
+      return;
+    }
 
     setTimeout(() => {
       desk.classList.remove("empty");
