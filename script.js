@@ -499,6 +499,7 @@ function renderGroupConstraintList() {
 }
 
 function renderMain() {
+  applyEffects();
   renderClassSelect();
   renderClassSummary();
   renderBoard();
@@ -621,17 +622,16 @@ function applySeatPriority() {
   movePill(priorityTabs, priorityTabPill);
 }
 
-// ---------- Special effects: orange theme + falling leaves ----------
+// ---------- Special effects: orange theme + falling leaves / winter snow ----------
 
-// Every falling leaf is one of these. `chance` is its weight when a leaf spawns
-// (1 in 2, 3, 5 and 20 — not "every Nth leaf": each leaf rolls on its own, and
-// the weights are scaled to add up to 1). A type can bring its own `shape`
-// (SVG markup in a 24x24 box); the default almond below is used otherwise.
+// Leaves fall everywhere until a class has watched the pigeon animation
+// (winterSeen). From then on that class — and only that class — gets a
+// blue-white theme and snow instead.
 const LEAF_TYPES = [
-  { id: "yellow", name: "Żółty liść", color: "#e0b23c", chance: 1 / 2 },
-  { id: "orange", name: "Pomarańczowy liść", color: "#e8730b", chance: 1 / 3 },
-  { id: "red", name: "Czerwony liść", color: "#c0392b", chance: 1 / 5 },
-  { id: "spring", name: "Liść wiosny", color: "#3fae49", chance: 1 / 20 },
+  { color: "#e0b23c", chance: 1 / 2 },
+  { color: "#e8730b", chance: 1 / 3 },
+  { color: "#c0392b", chance: 1 / 5 },
+  { color: "#3fae49", chance: 1 / 20 },
 ];
 // A pointed almond silhouette (tips top and bottom) reads as a leaf even at
 // tiny sizes while spinning — the earlier rounder outline just looked like a
@@ -640,7 +640,8 @@ const LEAF_SHAPE = `
   <path d="M12 1C21 7 21 17 12 23C3 17 3 7 12 1Z" />
   <path d="M12 3v18" stroke="rgba(0,0,0,0.3)" stroke-width="1" fill="none" />
 `;
-let leafInterval = null;
+let fallInterval = null;
+let fallKind = null; // "leaves" | "snow"
 
 function pickLeafType() {
   const total = LEAF_TYPES.reduce((sum, t) => sum + t.chance, 0);
@@ -657,9 +658,8 @@ function spawnLeaf() {
   const leaf = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   leaf.setAttribute("viewBox", "0 0 24 24");
   leaf.classList.add("leaf");
-  leaf.dataset.type = type.id;
   leaf.style.fill = type.color;
-  leaf.innerHTML = type.shape || LEAF_SHAPE;
+  leaf.innerHTML = LEAF_SHAPE;
 
   const size = 16 + Math.random() * 14;
   const duration = 7 + Math.random() * 6;
@@ -674,112 +674,40 @@ function spawnLeaf() {
   setTimeout(() => leaf.remove(), duration * 1000 + 100);
 }
 
-// ---------- Leaf collection ("Indeks liści") ----------
-// Clicking a falling leaf collects it. Counts are kept per device.
-
-const LEAF_COLLECTION_KEY = "random-seat-navigo-leaf-collection";
-const leafBookBtn = document.getElementById("leafBookBtn");
-const leafBookBadge = document.getElementById("leafBookBadge");
-const leafBookModal = document.getElementById("leafBookModal");
-const leafGrid = document.getElementById("leafGrid");
-const leafBookSummary = document.getElementById("leafBookSummary");
-const leafBookHint = document.getElementById("leafBookHint");
-
-let leafCollection = {};
-try {
-  const saved = JSON.parse(localStorage.getItem(LEAF_COLLECTION_KEY) || "{}");
-  if (saved && typeof saved === "object") leafCollection = saved;
-} catch {
-  // ignore a corrupted value — the collection just starts empty
+function spawnSnowflake() {
+  const flake = document.createElement("span");
+  flake.className = "snowflake";
+  const size = 5 + Math.random() * 9;
+  const duration = 8 + Math.random() * 7;
+  flake.style.width = `${size}px`;
+  flake.style.height = `${size}px`;
+  flake.style.left = `${Math.random() * 100}%`;
+  flake.style.opacity = String(0.7 + Math.random() * 0.3);
+  flake.style.setProperty("--drift", `${Math.random() * 120 - 60}px`);
+  flake.style.animationDuration = `${duration}s`;
+  leavesLayer.appendChild(flake);
+  setTimeout(() => flake.remove(), duration * 1000 + 100);
 }
 
-function leafCount(id) {
-  return Number(leafCollection[id]) || 0;
+// Has the class that is on screen already watched the winter animation?
+function winterNow() {
+  const cls = state.classes && currentClassName ? state.classes[currentClassName] : null;
+  return !!(cls && cls.winterSeen);
 }
 
-function leafIconSvg(type, found) {
-  return `<svg viewBox="0 0 24 24" class="leaf-card-icon" style="fill:${found ? type.color : "var(--border)"}" aria-hidden="true">${type.shape || LEAF_SHAPE}</svg>`;
+function startFalling(kind) {
+  if (fallInterval && fallKind === kind) return;
+  stopFalling();
+  fallKind = kind;
+  const spawn = kind === "snow" ? spawnSnowflake : spawnLeaf;
+  spawn();
+  fallInterval = setInterval(spawn, kind === "snow" ? 200 : 275);
 }
 
-function renderLeafBook() {
-  const found = LEAF_TYPES.filter((t) => leafCount(t.id) > 0).length;
-  leafBookBadge.textContent = `${found}/${LEAF_TYPES.length}`;
-  leafBookSummary.textContent = `Odkryto ${found} z ${LEAF_TYPES.length} liści. Kliknij spadający liść, żeby go zebrać.`;
-  leafBookHint.textContent =
-    specialEffects === "on" ? "" : "Liście spadają tylko przy włączonych efektach specjalnych (Ustawienia).";
-  leafGrid.innerHTML = LEAF_TYPES.map((t) => {
-    const n = leafCount(t.id);
-    return n > 0
-      ? `<div class="leaf-card">${leafIconSvg(t, true)}<strong>${t.name}</strong><span>Zebrano</span><span class="leaf-card-chance">Szansa: 1 na ${Math.round(1 / t.chance)}</span></div>`
-      : `<div class="leaf-card locked">${leafIconSvg(t, false)}<strong>???</strong><span>Jeszcze nie odkryty</span></div>`;
-  }).join("");
-}
-
-function showLeafPop(x, y, text, isNew) {
-  const pop = document.createElement("div");
-  pop.className = isNew ? "leaf-pop new" : "leaf-pop";
-  pop.textContent = text;
-  pop.style.left = `${x}px`;
-  pop.style.top = `${y}px`;
-  leavesLayer.appendChild(pop);
-  setTimeout(() => pop.remove(), 1500);
-}
-
-function collectLeaf(leaf, x, y) {
-  const type = LEAF_TYPES.find((t) => t.id === leaf.dataset.type);
-  leaf.remove();
-  if (!type) return;
-  const isNew = leafCount(type.id) === 0;
-  leafCollection[type.id] = leafCount(type.id) + 1;
-  try {
-    localStorage.setItem(LEAF_COLLECTION_KEY, JSON.stringify(leafCollection));
-  } catch {
-    // ignore
-  }
-  showLeafPop(x, y, isNew ? `Nowy liść: ${type.name}!` : `Zebrano: ${type.name}`, isNew);
-  renderLeafBook();
-  leafBookBtn.classList.remove("bump");
-  void leafBookBtn.offsetWidth;
-  leafBookBtn.classList.add("bump");
-}
-
-// pointerdown rather than click: a leaf drifts and spins, so it can move out
-// from under the cursor between pressing and releasing
-leavesLayer.addEventListener("pointerdown", (e) => {
-  const leaf = e.target.closest && e.target.closest(".leaf");
-  if (!leaf) return;
-  e.preventDefault();
-  collectLeaf(leaf, e.clientX, e.clientY);
-});
-
-function openLeafBook() {
-  renderLeafBook();
-  leafBookModal.classList.remove("hidden");
-}
-
-function closeLeafBook() {
-  leafBookModal.classList.add("hidden");
-}
-
-leafBookBtn.addEventListener("click", openLeafBook);
-document.getElementById("closeLeafBookBtn").addEventListener("click", closeLeafBook);
-leafBookModal.addEventListener("click", (e) => {
-  if (e.target === leafBookModal) closeLeafBook();
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !leafBookModal.classList.contains("hidden")) closeLeafBook();
-});
-renderLeafBook();
-
-function startLeaves() {
-  if (leafInterval) return;
-  spawnLeaf();
-  leafInterval = setInterval(spawnLeaf, 275);
-}
-
-function stopLeaves() {
-  clearInterval(leafInterval);
-  leafInterval = null;
+function stopFalling() {
+  clearInterval(fallInterval);
+  fallInterval = null;
+  fallKind = null;
   leavesLayer.innerHTML = "";
 }
 
@@ -818,11 +746,12 @@ axolotlTabs.querySelectorAll(".mode-tab").forEach((btn) => {
 
 function applyEffects() {
   if (specialEffects === "on") {
-    document.documentElement.setAttribute("data-effects", "on");
-    startLeaves();
+    const winter = winterNow();
+    document.documentElement.setAttribute("data-effects", winter ? "winter" : "on");
+    startFalling(winter ? "snow" : "leaves");
   } else {
     document.documentElement.removeAttribute("data-effects");
-    stopLeaves();
+    stopFalling();
   }
   effectsTabs.querySelectorAll(".mode-tab").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.effects === specialEffects);
@@ -1705,7 +1634,7 @@ function closeEditModal() {
 }
 
 function isModalOpen() {
-  return !editModal.classList.contains("hidden") || !leafBookModal.classList.contains("hidden");
+  return !editModal.classList.contains("hidden");
 }
 
 // ---------- Events ----------
@@ -1729,6 +1658,7 @@ shuffleBtn.addEventListener("click", () => {
     playHalloween();
     return;
   }
+  if (winterGate()) return;
   if (currentMode === "person") pickPerson();
   else if (currentMode === "groups") shuffleGroups();
   else shuffleSeats();
@@ -1744,6 +1674,7 @@ resetBtn.addEventListener("click", () => {
 });
 
 classSelect.addEventListener("change", () => {
+  winterDisarm();
   setCurrentClass(classSelect.value);
   renderMain();
 });
@@ -2120,7 +2051,8 @@ function scheduleAxolotl() {
       !appRoot.classList.contains("hidden") &&
       !isModalOpen() &&
       !spaceAnimationPlaying &&
-      !halloweenPlaying
+      !halloweenPlaying &&
+      !winterPlaying
     ) {
       showAxolotl();
     }
@@ -2736,6 +2668,135 @@ function playHalloween() {
 if (halloweenActive()) {
   halloweenVideo.preload = "auto"; // 15 MB: start fetching before the first click
   halloweenVideo.load();
+}
+
+// ---------- Winter animation (the pigeon), once per class ----------
+// From 16 Dec 2026 the first time a class presses "Losuj" the button shakes and
+// says a new animation is coming and the whole class has to wait for it. The
+// next press plays the 53 s video full screen (fade to black, no controls, no
+// keys). When it ends the class is marked winterSeen, which lasts for good: from
+// then on that class gets the blue-white theme and snow instead of the leaves.
+
+const WINTER_FROM = new Date(2026, 11, 16).getTime();
+const WINTER_NOTE = "Dzisiaj jest nowa animacja. Poczekajcie na całą klasę i kliknijcie jeszcze raz.";
+const WINTER_MIN_WAIT_MS = 1500; // the message has to be readable before a click may start it
+
+const winterOverlay = document.getElementById("winterOverlay");
+const winterVideo = document.getElementById("winterVideo");
+let winterPlaying = false;
+let winterArmedAt = 0;
+let winterNoteTimer = null;
+
+function winterDue() {
+  if (viewerMode || Date.now() < WINTER_FROM) return false;
+  const cls = state.classes && currentClassName ? state.classes[currentClassName] : null;
+  return !!cls && !cls.winterSeen;
+}
+
+function winterDisarm() {
+  winterArmedAt = 0;
+  clearTimeout(winterNoteTimer);
+  shuffleBtn.classList.remove("shake", "winter-wait");
+  applyMode(); // puts the normal "Losuj …" label back
+}
+
+function winterArm() {
+  winterArmedAt = Date.now();
+  winterVideo.preload = "auto"; // 17 MB: fetch it while the class gathers
+  winterVideo.load();
+  shuffleBtn.classList.remove("shake");
+  void shuffleBtn.offsetWidth;
+  shuffleBtn.classList.add("shake");
+  clearTimeout(winterNoteTimer);
+  winterNoteTimer = setTimeout(() => {
+    shuffleBtn.classList.remove("shake");
+    shuffleBtn.classList.add("winter-wait");
+    losujLabel.textContent = WINTER_NOTE;
+  }, 650);
+}
+
+// Returns true when the click was taken over by the winter animation.
+function winterGate() {
+  if (winterPlaying) return true;
+  if (!winterDue()) return false;
+  if (!winterArmedAt) {
+    winterArm();
+  } else if (Date.now() - winterArmedAt >= WINTER_MIN_WAIT_MS) {
+    playWinter();
+  }
+  return true;
+}
+
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (!winterPlaying) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  },
+  true
+);
+winterOverlay.addEventListener("contextmenu", (e) => e.preventDefault());
+winterVideo.addEventListener("pause", () => {
+  if (winterPlaying && !winterVideo.ended && winterOverlay.classList.contains("playing")) {
+    winterVideo.play().catch(() => {});
+  }
+});
+
+function playWinter() {
+  if (winterPlaying) return;
+  winterPlaying = true;
+  const watchedClass = currentClassName;
+  shuffleBtn.disabled = true;
+  clearTimeout(winterNoteTimer);
+
+  let finished = false;
+  const finish = (completed) => {
+    if (finished) return;
+    finished = true;
+    winterVideo.removeEventListener("ended", onEnded);
+    winterVideo.removeEventListener("error", onError);
+    winterOverlay.classList.remove("video-in"); // picture fades to black
+    setTimeout(() => {
+      winterOverlay.classList.remove("playing");
+      winterVideo.pause();
+      if (completed && state.classes && state.classes[watchedClass]) {
+        state.classes[watchedClass].winterSeen = true; // once, for good
+        saveClasses(true);
+      }
+      winterDisarm();
+      applyEffects(); // leaves -> snow for this class
+      setTimeout(() => {
+        winterOverlay.classList.remove("dark"); // back to the page
+        setTimeout(() => {
+          winterOverlay.classList.add("hidden");
+          winterPlaying = false;
+          shuffleBtn.disabled = false;
+        }, 1500);
+      }, 600);
+    }, 1600);
+  };
+  const onEnded = () => finish(true);
+  const onError = () => finish(false); // video could not load: don't burn the class's one showing
+  winterVideo.addEventListener("ended", onEnded);
+  winterVideo.addEventListener("error", onError);
+
+  winterVideo.currentTime = 0;
+  winterOverlay.classList.remove("hidden", "dark", "playing", "video-in");
+  void winterOverlay.offsetWidth;
+  winterOverlay.classList.add("dark"); // page fades out to black
+
+  setTimeout(() => {
+    winterOverlay.classList.add("playing", "video-in");
+    winterVideo.muted = false;
+    winterVideo.play().catch(() => {
+      winterVideo.muted = true; // sound refused: better silent than nothing
+      winterVideo.play().catch(() => {});
+    });
+    // safety net in case "ended" never fires
+    const dur = Number.isFinite(winterVideo.duration) && winterVideo.duration > 0 ? winterVideo.duration : 53;
+    setTimeout(() => finish(true), (dur + 6) * 1000);
+  }, 1500);
 }
 
 // Runs last, once every const/let above this point has been initialized —

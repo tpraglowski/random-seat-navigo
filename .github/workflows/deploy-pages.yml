@@ -27,7 +27,7 @@ jobs:
           VIEWER_CODE: ${{ secrets.VIEWER_CODE }}
         run: |
           mkdir -p dist
-          cp index.html script.js memes.js styles.css favicon.svg axolotl-pink.png halloween.mp4 firebase-config.js dist/
+          cp index.html script.js memes.js styles.css favicon.svg axolotl-pink.png halloween.mp4 golabek.mp4 firebase-config.js dist/
           cat > dist/access-config.js <<EOF
           export const ACCESS_CODE = '${ACCESS_CODE}';
           export const VIEWER_CODE = '${VIEWER_CODE}';
