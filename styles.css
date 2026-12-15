@@ -1547,7 +1547,7 @@ textarea {
 /* blinks red while it shakes, then goes back to its normal colour */
 @keyframes losuj-blink {
   0%, 100% { background: var(--seat-bg); color: var(--ink); box-shadow: none; }
-  12%, 38%, 64% { background: #d93025; color: #fff; box-shadow: 0 0 0 3px rgba(217, 48, 37, 0.35); }
+  12%, 38%, 64% { background: #f7b4ae; color: #8c2a22; box-shadow: 0 0 0 3px rgba(240, 130, 120, 0.35); }
   25%, 51%, 77% { background: var(--seat-bg); color: var(--ink); box-shadow: none; }
 }
 .losuj-btn.winter-wait {
