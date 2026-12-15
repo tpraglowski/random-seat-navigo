@@ -1544,6 +1544,12 @@ textarea {
   75% { transform: translateX(-4px); }
   90% { transform: translateX(4px); }
 }
+.losuj-btn.shake,
+.losuj-btn.winter-wait {
+  background: #d93025; /* lights up red while it warns about the new animation */
+  color: #fff;
+  box-shadow: 0 0 0 3px rgba(217, 48, 37, 0.35);
+}
 .losuj-btn.winter-wait {
   border-radius: 18px;
   white-space: normal;
