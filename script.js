@@ -500,6 +500,7 @@ function renderGroupConstraintList() {
 
 function renderMain() {
   applyEffects();
+  applyPresentationState();
   renderClassSelect();
   renderClassSummary();
   renderBoard();
@@ -2773,6 +2774,15 @@ function winterArm() {
 // Returns true when the click was taken over by the winter animation.
 function winterGate() {
   if (winterPlaying) return true;
+  if (winterPenguinDue()) {
+    winterPlaying = true;
+    shuffleBtn.disabled = true;
+    penguinScene(() => {
+      winterPlaying = false;
+      shuffleBtn.disabled = false;
+    });
+    return true;
+  }
   if (!winterDue()) return false;
   if (!winterArmedAt) {
     winterArm();
@@ -2825,8 +2835,13 @@ function playWinter() {
         winterOverlay.classList.remove("dark"); // back to the page
         setTimeout(() => {
           winterOverlay.classList.add("hidden");
-          winterPlaying = false;
-          shuffleBtn.disabled = false;
+          const release = () => {
+            winterPlaying = false;
+            shuffleBtn.disabled = false;
+          };
+          // the penguin only turns up after a finished showing
+          if (completed && winterPenguinDue()) penguinScene(release);
+          else release();
         }, 1500);
       }, 600);
     }, 1600);
@@ -2853,6 +2868,178 @@ function playWinter() {
     setTimeout(() => finish(true), (dur + 6) * 1000);
   }, 1500);
 }
+
+// ---------- Penguin: knocks the Prezentacja button off, then "Resetuj animację" ----------
+// After a class has watched the pigeon a penguin pops up from the bottom of the
+// screen and throws a snowball at "Prezentacja". The button falls off and is
+// gone (for that class — presGone is saved with it); a button that resets the
+// class's animation takes its place. In view-only mode nothing is ever removed.
+
+const resetWinterBtn = document.getElementById("resetWinterBtn");
+
+function winterClass() {
+  return state.classes && currentClassName ? state.classes[currentClassName] : null;
+}
+
+function applyPresentationState() {
+  const cls = winterClass();
+  const gone = !viewerMode && !!cls && !!cls.presGone;
+  presentationBtn.classList.toggle("hidden", gone);
+  resetWinterBtn.classList.toggle("hidden", !gone);
+}
+
+function winterPenguinDue() {
+  const cls = winterClass();
+  return !viewerMode && !!cls && !!cls.winterSeen && !cls.presGone;
+}
+
+const PENGUIN_SVG = `<svg viewBox="0 0 120 150" aria-hidden="true">
+  <ellipse cx="46" cy="144" rx="13" ry="5.5" fill="#f5a623" />
+  <ellipse cx="74" cy="144" rx="13" ry="5.5" fill="#f5a623" />
+  <ellipse cx="60" cy="96" rx="36" ry="48" fill="#27384d" />
+  <ellipse cx="60" cy="104" rx="23" ry="37" fill="#fff" />
+  <ellipse cx="94" cy="96" rx="7" ry="22" fill="#27384d" transform="rotate(14 94 76)" />
+  <circle cx="60" cy="46" r="29" fill="#27384d" />
+  <ellipse cx="60" cy="52" rx="20" ry="17" fill="#fff" />
+  <circle cx="51" cy="46" r="4" fill="#111" /><circle cx="52.4" cy="44.6" r="1.3" fill="#fff" />
+  <circle cx="69" cy="46" r="4" fill="#111" /><circle cx="70.4" cy="44.6" r="1.3" fill="#fff" />
+  <polygon points="52,54 68,54 60,65" fill="#f5a623" />
+  <circle cx="43" cy="57" r="4" fill="#ffb3b3" opacity="0.65" /><circle cx="77" cy="57" r="4" fill="#ffb3b3" opacity="0.65" />
+  <path d="M35 72 Q60 86 85 72 L85 80 Q60 94 35 80Z" fill="#2f7fd6" />
+  <g class="peng-arm">
+    <ellipse cx="26" cy="94" rx="7" ry="22" fill="#27384d" transform="rotate(8 28 74)" />
+    <circle class="peng-ball" cx="24" cy="118" r="10" fill="#fff" stroke="#bcd7f2" stroke-width="1.5" />
+  </g>
+</svg>`;
+
+async function penguinScene(done) {
+  const watched = currentClassName;
+  const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+  const r = presentationBtn.getBoundingClientRect();
+  let peng = null;
+  let clone = null;
+  let ball = null;
+  try {
+    if (r.width > 0 && r.height > 0) {
+      peng = document.createElement("div");
+      peng.className = "penguin";
+      peng.innerHTML = PENGUIN_SVG;
+      const W = 120;
+      peng.style.left = `${Math.min(Math.max(r.right + 24, 8), window.innerWidth - W - 8)}px`;
+      document.body.appendChild(peng);
+      const arm = peng.querySelector(".peng-arm");
+      const held = peng.querySelector(".peng-ball");
+
+      // pops up from the bottom edge
+      await peng.animate(
+        [{ transform: "translateY(190px)" }, { transform: "translateY(-14px)", offset: 0.7 }, { transform: "translateY(0)" }],
+        { duration: 480, easing: "ease-out", fill: "forwards" }
+      ).finished;
+      await sleep(350);
+      // wind-up, then throw
+      await arm.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(205deg)" }], {
+        duration: 380,
+        easing: "ease-out",
+        fill: "forwards",
+      }).finished;
+      await sleep(120);
+      await arm.animate([{ transform: "rotate(205deg)" }, { transform: "rotate(75deg)" }], {
+        duration: 160,
+        easing: "ease-in",
+        fill: "forwards",
+      }).finished;
+
+      // the snowball leaves the flipper and flies in an arc to the button
+      const hb = held.getBoundingClientRect();
+      const sx = hb.left + hb.width / 2;
+      const sy = hb.top + hb.height / 2;
+      held.style.visibility = "hidden";
+      arm.animate([{ transform: "rotate(75deg)" }, { transform: "rotate(0deg)" }], { duration: 400, easing: "ease-out", fill: "forwards" });
+      ball = document.createElement("span");
+      ball.className = "snowball";
+      ball.style.left = `${sx}px`;
+      ball.style.top = `${sy}px`;
+      document.body.appendChild(ball);
+      const tx = r.left + r.width / 2 - sx;
+      const ty = r.top + r.height / 2 - sy;
+      await ball.animate(
+        [
+          { transform: "translate(0, 0) scale(1)" },
+          { transform: `translate(${tx * 0.5}px, ${ty * 0.5 - 70}px) scale(1.15)`, offset: 0.5 },
+          { transform: `translate(${tx}px, ${ty}px) scale(0.9)` },
+        ],
+        { duration: 560, easing: "linear", fill: "forwards" }
+      ).finished;
+      ball.remove();
+      ball = null;
+
+      // hit: the button comes off and drops out of the screen
+      snowBurst(presentationBtn);
+      clone = presentationBtn.cloneNode(true);
+      clone.removeAttribute("id");
+      clone.removeAttribute("title");
+      clone.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;z-index:640;pointer-events:none;background:var(--accent);`;
+      document.body.appendChild(clone);
+      presentationBtn.style.visibility = "hidden";
+      await clone.animate(
+        [
+          { transform: "translate(0, 0) rotate(0deg)" },
+          { transform: "translate(-6px, 4px) rotate(-6deg)", offset: 0.12 },
+          { transform: `translate(70px, ${window.innerHeight - r.top + 80}px) rotate(38deg)` },
+        ],
+        { duration: 1000, easing: "ease-in", fill: "forwards" }
+      ).finished;
+      clone.remove();
+      clone = null;
+    }
+  } catch (err) {
+    console.error(err);
+  } finally {
+    if (ball) ball.remove();
+    if (clone) clone.remove();
+    presentationBtn.style.visibility = "";
+    const cls = state.classes && state.classes[watched];
+    if (cls) {
+      cls.presGone = true; // gone for good (until the class's animation is reset)
+      saveClasses(true);
+    }
+    applyPresentationState();
+  }
+  if (peng) {
+    try {
+      // a little hop of joy, then back into the snow
+      await peng.animate(
+        [{ transform: "translateY(0)" }, { transform: "translateY(-16px)" }, { transform: "translateY(0)" }, { transform: "translateY(-16px)" }, { transform: "translateY(0)" }],
+        { duration: 700, easing: "ease-in-out", fill: "forwards" }
+      ).finished;
+      await peng.animate([{ transform: "translateY(0)" }, { transform: "translateY(200px)" }], {
+        duration: 380,
+        easing: "ease-in",
+        fill: "forwards",
+      }).finished;
+    } catch (err) {
+      console.error(err);
+    }
+    peng.remove();
+  }
+  done();
+}
+
+resetWinterBtn.addEventListener("click", () => {
+  const cls = winterClass();
+  if (!cls || viewerMode) return;
+  if (
+    !confirm(
+      `Zresetować animację dla klasy „${currentClassName}”?\nWróci pomarańczowy motyw z liśćmi i przycisk Prezentacja, a animacja z gołąbkiem odtworzy się od nowa.`
+    )
+  )
+    return;
+  delete cls.winterSeen;
+  delete cls.presGone;
+  saveClasses(true);
+  winterDisarm();
+  renderMain();
+});
 
 // Runs last, once every const/let above this point has been initialized —
 // init() (called from unlockApp) reaches back up to things like `state` that
