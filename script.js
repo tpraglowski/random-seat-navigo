@@ -2709,7 +2709,7 @@ function winterArm() {
     shuffleBtn.classList.remove("shake");
     shuffleBtn.classList.add("winter-wait");
     losujLabel.textContent = WINTER_NOTE;
-  }, 650);
+  }, 850);
 }
 
 // Returns true when the click was taken over by the winter animation.
