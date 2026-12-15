@@ -1534,7 +1534,7 @@ textarea {
 }
 
 /* "new animation, wait for the class": the Losuj button shakes, then the message */
-.losuj-btn.shake { animation: losuj-shake 0.6s ease; }
+.losuj-btn.shake { animation: losuj-shake 0.6s ease, losuj-blink 0.6s linear; }
 @keyframes losuj-shake {
   0%, 100% { transform: translateX(0); }
   15% { transform: translateX(-10px); }
@@ -1544,11 +1544,11 @@ textarea {
   75% { transform: translateX(-4px); }
   90% { transform: translateX(4px); }
 }
-.losuj-btn.shake,
-.losuj-btn.winter-wait {
-  background: #d93025; /* lights up red while it warns about the new animation */
-  color: #fff;
-  box-shadow: 0 0 0 3px rgba(217, 48, 37, 0.35);
+/* blinks red while it shakes, then goes back to its normal colour */
+@keyframes losuj-blink {
+  0%, 100% { background: var(--seat-bg); color: var(--ink); box-shadow: none; }
+  12%, 38%, 64% { background: #d93025; color: #fff; box-shadow: 0 0 0 3px rgba(217, 48, 37, 0.35); }
+  25%, 51%, 77% { background: var(--seat-bg); color: var(--ink); box-shadow: none; }
 }
 .losuj-btn.winter-wait {
   border-radius: 18px;
