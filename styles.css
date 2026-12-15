@@ -1815,3 +1815,23 @@ body.viewer-mode #clearGroupColorsBtn { display: none !important; }
   0% { transform: scale(0.6); opacity: 0; }
   100% { transform: scale(1); opacity: 1; }
 }
+
+/* ---------- In-page dialogs (replace the browser's alert / confirm / prompt) ---------- */
+#uiDialog { z-index: 1500; background: rgba(10, 30, 50, 0.4); }
+.ui-dialog { max-width: 400px; animation: ui-dialog-in 0.18s ease-out; }
+@keyframes ui-dialog-in { from { transform: translateY(10px) scale(0.97); opacity: 0; } to { transform: none; opacity: 1; } }
+.ui-dialog-message { margin: 14px 0; white-space: pre-line; line-height: 1.45; color: var(--ink); }
+.ui-dialog-input {
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.ui-dialog-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ui-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 6px 18px 16px; }
+.ui-dialog-actions .ghost-btn, .ui-dialog-actions .primary-btn { width: auto; min-width: 90px; margin: 0; }
+.ui-dialog-actions .primary-btn.danger { background: #e06a60; color: #fff; }

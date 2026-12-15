@@ -105,6 +105,7 @@ const accessGate = document.getElementById("accessGate");
 const accessForm = document.getElementById("accessForm");
 const accessCodeInput = document.getElementById("accessCode");
 const accessError = document.getElementById("accessError");
+const uiDialogEl = document.getElementById("uiDialog");
 
 const ACCESS_UNLOCKED_KEY = "random-seat-navigo-unlocked";
 
@@ -1039,7 +1040,7 @@ function pickPerson() {
   const cls = currentClass();
   const names = getNames(cls.names);
   if (!names.length) {
-    alert("Brak uczniów na liście — dodaj ich w edycji klasy.");
+    uiAlert("Brak uczniów na liście — dodaj ich w edycji klasy.");
     return;
   }
 
@@ -1150,7 +1151,7 @@ function shuffleGroups() {
   const cls = currentClass();
   const names = getNames(cls.names);
   if (!names.length) {
-    alert("Brak uczniów na liście — dodaj ich w edycji klasy.");
+    uiAlert("Brak uczniów na liście — dodaj ich w edycji klasy.");
     return;
   }
 
@@ -1179,7 +1180,7 @@ function shuffleGroups() {
   animateGroups(best, () => {
     showGroupsOnBoardBtn.classList.remove("hidden");
     if (bestViolations > 0) {
-      alert(
+      uiAlert(
         `Nie udało się spełnić ${bestViolations} ${bestViolations === 1 ? "kryterium" : "kryteriów"} grup przy tym podziale. Spróbuj wylosować ponownie.`
       );
     }
@@ -1236,7 +1237,7 @@ function arrangeGroupsOnBoard() {
   const cls = currentClass();
   const availableSeats = ALL_DESK_IDS.filter((id) => !cls.blocked.includes(id));
   if (!availableSeats.length) {
-    alert("Brak dostępnych stolików — odblokuj miejsca na planie.");
+    uiAlert("Brak dostępnych stolików — odblokuj miejsca na planie.");
     return;
   }
 
@@ -1272,7 +1273,7 @@ function arrangeGroupsOnBoard() {
       saveClasses(true);
       renderBoard();
       if (unseated.length) {
-        alert(
+        uiAlert(
           `${unseated.length} ${unseated.length === 1 ? "uczeń nie zmieścił się" : "uczniów nie zmieściło się"} przy stolikach — za mało miejsc, by posadzić wszystkie grupy przy osobnych stolikach.`
         );
       }
@@ -1484,7 +1485,7 @@ function shuffleSeats() {
           `Nie udało się spełnić ${bestViolations} ${bestViolations === 1 ? "reguły" : "reguł"} rozsadzenia przy tym układzie sali. Spróbuj wylosować ponownie albo zwiększ salę.`
         );
       }
-      if (messages.length) alert(messages.join("\n"));
+      if (messages.length) uiAlert(messages.join("\n"));
     },
     currentGroupColorMap()
   );
@@ -1690,7 +1691,91 @@ function closeEditModal() {
 }
 
 function isModalOpen() {
-  return !editModal.classList.contains("hidden");
+  return !editModal.classList.contains("hidden") || !uiDialogEl.classList.contains("hidden");
+}
+
+// ---------- In-page dialogs (instead of the browser's alert / confirm / prompt) ----------
+// uiAlert(msg) -> Promise<true>; uiConfirm(msg) -> Promise<boolean>;
+// uiPrompt(msg, value) -> Promise<string|null>. Dialogs queue up one after another.
+
+let uiDialogChain = Promise.resolve();
+
+function uiDialog({ title, message, input = false, value = "", okText = "OK", cancelText = null, danger = false }) {
+  const run = () =>
+    new Promise((resolve) => {
+      const titleEl = document.getElementById("uiDialogTitle");
+      const msgEl = document.getElementById("uiDialogMessage");
+      const inputEl = document.getElementById("uiDialogInput");
+      const okBtn = document.getElementById("uiDialogOk");
+      const cancelBtn = document.getElementById("uiDialogCancel");
+      const previousFocus = document.activeElement;
+
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      inputEl.classList.toggle("hidden", !input);
+      inputEl.value = value;
+      okBtn.textContent = okText;
+      okBtn.classList.toggle("danger", danger);
+      cancelBtn.textContent = cancelText || "Anuluj";
+      cancelBtn.classList.toggle("hidden", !cancelText);
+      uiDialogEl.classList.remove("hidden");
+      (input ? inputEl : okBtn).focus();
+      if (input) inputEl.select();
+
+      const cancelValue = input ? null : false;
+      const close = (result) => {
+        uiDialogEl.classList.add("hidden");
+        document.removeEventListener("keydown", onKey, true);
+        uiDialogEl.removeEventListener("mousedown", onBackdrop);
+        okBtn.onclick = null;
+        cancelBtn.onclick = null;
+        if (previousFocus && previousFocus.focus) previousFocus.focus({ preventScroll: true });
+        resolve(result);
+      };
+      const accept = () => close(input ? inputEl.value : true);
+      const dismiss = () => close(cancelText ? cancelValue : true);
+      function onKey(e) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          dismiss();
+        } else if (e.key === "Enter" && document.activeElement !== cancelBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+          accept();
+        } else if (e.key === "Tab") {
+          // keep focus inside the dialog
+          const items = [inputEl, cancelBtn, okBtn].filter((el) => !el.classList.contains("hidden"));
+          const i = items.indexOf(document.activeElement);
+          e.preventDefault();
+          items[(i + (e.shiftKey ? items.length - 1 : 1)) % items.length].focus();
+        } else {
+          e.stopPropagation(); // no Space animations etc. behind the dialog
+        }
+      }
+      function onBackdrop(e) {
+        if (e.target === uiDialogEl) dismiss();
+      }
+      document.addEventListener("keydown", onKey, true);
+      uiDialogEl.addEventListener("mousedown", onBackdrop);
+      okBtn.onclick = accept;
+      cancelBtn.onclick = dismiss;
+    });
+  const result = uiDialogChain.then(run);
+  uiDialogChain = result.catch(() => {});
+  return result;
+}
+
+function uiAlert(message, title = "Uwaga") {
+  return uiDialog({ title, message });
+}
+
+function uiConfirm(message, { title = "Potwierdź", okText = "OK", danger = false } = {}) {
+  return uiDialog({ title, message, okText, cancelText: "Anuluj", danger });
+}
+
+function uiPrompt(message, value = "", { title = "Wpisz", okText = "OK" } = {}) {
+  return uiDialog({ title, message, input: true, value, okText, cancelText: "Anuluj" });
 }
 
 // ---------- Events ----------
@@ -1720,8 +1805,8 @@ shuffleBtn.addEventListener("click", () => {
   else shuffleSeats();
 });
 
-resetBtn.addEventListener("click", () => {
-  if (!confirm("Wyczyścić plan tej klasy (miejsca i blokady)?")) return;
+resetBtn.addEventListener("click", async () => {
+  if (!(await uiConfirm("Wyczyścić plan tej klasy (miejsca i blokady)?", { title: "Wyczyść plan", okText: "Wyczyść", danger: true }))) return;
   const cls = currentClass();
   cls.blocked = [];
   cls.assignment = {};
@@ -1735,13 +1820,13 @@ classSelect.addEventListener("change", () => {
   renderMain();
 });
 
-addClassBtn.addEventListener("click", () => {
-  const name = prompt("Nazwa nowej klasy:");
+addClassBtn.addEventListener("click", async () => {
+  const name = await uiPrompt("Nazwa nowej klasy:", "", { title: "Nowa klasa", okText: "Dodaj" });
   if (!name) return;
   const trimmed = name.trim();
   if (!trimmed) return;
   if (state.classes[trimmed]) {
-    alert("Klasa o tej nazwie już istnieje.");
+    uiAlert("Klasa o tej nazwie już istnieje.");
     return;
   }
   state.classes[trimmed] = makeClass();
@@ -1766,7 +1851,7 @@ classNameInput.addEventListener("change", () => {
     return;
   }
   if (state.classes[trimmed]) {
-    alert("Klasa o tej nazwie już istnieje.");
+    uiAlert("Klasa o tej nazwie już istnieje.");
     classNameInput.value = oldName;
     return;
   }
@@ -1779,13 +1864,13 @@ classNameInput.addEventListener("change", () => {
   saveClasses(true);
 });
 
-deleteClassBtn.addEventListener("click", () => {
+deleteClassBtn.addEventListener("click", async () => {
   const names = Object.keys(state.classes);
   if (names.length <= 1) {
-    alert("Nie można usunąć jedynej klasy.");
+    uiAlert("Nie można usunąć jedynej klasy.");
     return;
   }
-  if (!confirm(`Usunąć klasę "${currentClassName}" wraz z jej planem?`)) return;
+  if (!(await uiConfirm(`Usunąć klasę "${currentClassName}" wraz z jej planem?`, { title: "Usuń klasę", okText: "Usuń", danger: true }))) return;
   delete state.classes[currentClassName];
   setCurrentClass(Object.keys(state.classes)[0]);
   saveClasses(true);
@@ -3025,15 +3110,18 @@ async function penguinScene(done) {
   done();
 }
 
-resetWinterBtn.addEventListener("click", () => {
+resetWinterBtn.addEventListener("click", async () => {
   const cls = winterClass();
   if (!cls || viewerMode) return;
+  const watched = currentClassName;
   if (
-    !confirm(
-      `Zresetować animację dla klasy „${currentClassName}”?\nWróci pomarańczowy motyw z liśćmi i przycisk Prezentacja, a animacja z gołąbkiem odtworzy się od nowa.`
-    )
+    !(await uiConfirm(
+      `Zresetować animację dla klasy „${watched}”?\nWróci pomarańczowy motyw z liśćmi i przycisk Prezentacja, a animacja z gołąbkiem odtworzy się od nowa.`,
+      { title: "Resetuj animację", okText: "Resetuj", danger: true }
+    ))
   )
     return;
+  if (currentClassName !== watched) return; // the class was switched while the dialog was open
   delete cls.winterSeen;
   delete cls.presGone;
   saveClasses(true);

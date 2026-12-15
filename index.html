@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Random Seat Navigo</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="styles.css?v=20261215i" />
+  <link rel="stylesheet" href="styles.css?v=20261215j" />
 </head>
 <body>
   <div class="access-gate" id="accessGate">
@@ -406,6 +406,20 @@
 
   </div>
 
+  <div class="modal-overlay hidden" id="uiDialog">
+    <div class="modal ui-dialog" role="alertdialog" aria-modal="true" aria-labelledby="uiDialogTitle" aria-describedby="uiDialogMessage">
+      <div class="modal-head"><h2 id="uiDialogTitle"></h2></div>
+      <div class="modal-body">
+        <p class="ui-dialog-message" id="uiDialogMessage"></p>
+        <input type="text" id="uiDialogInput" class="ui-dialog-input hidden" autocomplete="off" />
+      </div>
+      <div class="ui-dialog-actions">
+        <button type="button" class="ghost-btn" id="uiDialogCancel">Anuluj</button>
+        <button type="button" class="primary-btn" id="uiDialogOk">OK</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-overlay hidden" id="editModal">
     <div class="modal" role="dialog" aria-modal="true" aria-label="Edytuj klasę">
       <div class="modal-head">
@@ -647,6 +661,6 @@
       </div>
     </div>
 
-  <script type="module" src="script.js?v=20261215i"></script>
+  <script type="module" src="script.js?v=20261215j"></script>
 </body>
 </html>
