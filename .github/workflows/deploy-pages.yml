@@ -27,7 +27,7 @@ jobs:
           VIEWER_CODE: ${{ secrets.VIEWER_CODE }}
         run: |
           mkdir -p dist
-          cp index.html script.js memes.js styles.css favicon.svg axolotl-pink.png halloween.mp4 golabek.mp4 firebase-config.js dist/
+          cp index.html script.js memes.js winter-draws.js styles.css favicon.svg axolotl-pink.png halloween.mp4 golabek.mp4 firebase-config.js dist/
           cat > dist/access-config.js <<EOF
           export const ACCESS_CODE = '${ACCESS_CODE}';
           export const VIEWER_CODE = '${VIEWER_CODE}';
@@ -41,6 +41,7 @@ jobs:
           sed -i "s/styles\.css\"/styles.css?v=${VER}\"/" dist/index.html
           # memes.js is imported from script.js, so it needs the same cache-busting
           sed -i "s#from './memes\.js'#from './memes.js?v=${VER}'#" dist/script.js
+          sed -i "s#from './winter-draws\.js'#from './winter-draws.js?v=${VER}'#" dist/script.js
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

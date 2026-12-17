@@ -1,5 +1,6 @@
 import { firebaseConfig } from './firebase-config.js';
 import { ACCESS_CODE, VIEWER_CODE } from './access-config.js';
+import { runWinterDraw } from './winter-draws.js';
 import { createMemeAnimations, createAxolotl } from './memes.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js';
 import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js';
@@ -1524,11 +1525,7 @@ function flickerToFinal(textEl, pool, finalName, totalMs, onLanded, colorFn) {
   tick();
 }
 
-// ---- Winter seat draw ("Zamieć"): every table is covered by a frost (a turning
-// snowflake instead of flickering names), then the frost cracks, a puff of snow
-// flies off and the name pops out. Used for classes that watched the pigeon.
-const SNOWFLAKE_ICON = `<svg class="flake-ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7" /><g><path d="M9.3 4.2L12 6.8l2.7-2.6M9.3 19.8L12 17.2l2.7 2.6" /></g><path transform="rotate(60 12 12)" d="M9.3 4.2L12 6.8l2.7-2.6M9.3 19.8L12 17.2l2.7 2.6" /><path transform="rotate(-60 12 12)" d="M9.3 4.2L12 6.8l2.7-2.6M9.3 19.8L12 17.2l2.7 2.6" /></g></svg>`;
-
+// A puff of snow around an element (used by the penguin's snowball).
 function snowBurst(el) {
   const r = el.getBoundingClientRect();
   const cx = r.left + r.width / 2;
@@ -1568,6 +1565,7 @@ function animateShuffle(finalAssignment, onDone, groupColorOf) {
   });
 
   let pending = 0;
+  const winterItems = [];
 
   deskEls.forEach((desk) => {
     const key = desk.dataset.key;
@@ -1600,34 +1598,8 @@ function animateShuffle(finalAssignment, onDone, groupColorOf) {
       : null;
 
     if (winter) {
-      setTimeout(() => {
-        desk.classList.remove("empty");
-        desk.classList.add("filled", "frosting");
-        label.innerHTML = SNOWFLAKE_ICON;
-        label.classList.remove("drop-in", "drop-in-final");
-        setTimeout(() => {
-          desk.classList.remove("frosting");
-          if (colorFn) colorFn(finalLabel);
-          label.textContent = finalLabel;
-          label.classList.remove("drop-in", "drop-in-final");
-          void label.offsetWidth;
-          label.classList.add("thaw");
-          snowBurst(desk);
-          if (!isFilled) {
-            desk.classList.remove("filled");
-            desk.classList.add("empty");
-          }
-          desk.classList.add("landed");
-          setTimeout(() => {
-            desk.classList.remove("landed");
-            label.classList.remove("thaw");
-          }, 700);
-          if (--pending === 0) {
-            shuffleBtn.disabled = false;
-            onDone();
-          }
-        }, spinFor + 450);
-      }, stagger);
+      // the whole winter draw is run at once, after this loop
+      winterItems.push({ desk, label, text: finalLabel, filled: isFilled, colorFn });
       return;
     }
 
@@ -1661,6 +1633,19 @@ function animateShuffle(finalAssignment, onDone, groupColorOf) {
   if (pending === 0) {
     shuffleBtn.disabled = false;
     onDone();
+    return;
+  }
+
+  if (winter) {
+    // one of 50 winter animations, see winter-draws.js
+    runWinterDraw(winterItems, {
+      speed: shuffleSpeed === "short" ? 0.6 : 1,
+      pool,
+      onDone: () => {
+        shuffleBtn.disabled = false;
+        onDone();
+      },
+    });
   }
 }
 
