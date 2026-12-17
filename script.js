@@ -1,6 +1,7 @@
 import { firebaseConfig } from './firebase-config.js';
 import { ACCESS_CODE, VIEWER_CODE } from './access-config.js';
 import { runWinterDraw } from './winter-draws.js';
+import { createSnowflake, startSnowCaps, stopSnowCaps } from './winter-snow.js';
 import { createMemeAnimations, createAxolotl } from './memes.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js';
 import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js';
@@ -678,15 +679,8 @@ function spawnLeaf() {
 }
 
 function spawnSnowflake() {
-  const flake = document.createElement("span");
-  flake.className = "snowflake";
-  const size = 5 + Math.random() * 9;
+  const flake = createSnowflake();
   const duration = 8 + Math.random() * 7;
-  flake.style.width = `${size}px`;
-  flake.style.height = `${size}px`;
-  flake.style.left = `${Math.random() * 100}%`;
-  flake.style.opacity = String(0.7 + Math.random() * 0.3);
-  flake.style.setProperty("--drift", `${Math.random() * 120 - 60}px`);
   flake.style.animationDuration = `${duration}s`;
   leavesLayer.appendChild(flake);
   setTimeout(() => flake.remove(), duration * 1000 + 100);
@@ -752,9 +746,12 @@ function applyEffects() {
     const winter = winterNow();
     document.documentElement.setAttribute("data-effects", winter ? "winter" : "on");
     startFalling(winter ? "snow" : "leaves");
+    if (winter) startSnowCaps();
+    else stopSnowCaps();
   } else {
     document.documentElement.removeAttribute("data-effects");
     stopFalling();
+    stopSnowCaps();
   }
   effectsTabs.querySelectorAll(".mode-tab").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.effects === specialEffects);
@@ -1530,12 +1527,12 @@ function snowBurst(el) {
   const r = el.getBoundingClientRect();
   const cx = r.left + r.width / 2;
   const cy = r.top + r.height / 2;
-  for (let i = 0; i < 10; i++) {
-    const p = document.createElement("span");
+  for (let i = 0; i < 14; i++) {
+    const p = createSnowflake();
     p.className = "snow-burst";
     const ang = Math.random() * Math.PI * 2;
-    const dist = 26 + Math.random() * 36;
-    const size = 3 + Math.random() * 5;
+    const dist = 28 + Math.random() * 44;
+    const size = 10 + Math.random() * 14;
     p.style.left = `${cx}px`;
     p.style.top = `${cy}px`;
     p.style.width = p.style.height = `${size}px`;
